@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Soil Eco / Kanakpura</title>
+  <link rel="stylesheet" href="./styles.css?v=20260630i" />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-main">
+      <a class="brand-chip" href="#" aria-label="Soil Ecoculture">
+        <img src="./assets/soil-ecoculture-logo.png" alt="Soil Ecoculture" class="company-logo" />
+      </a>
+      <div class="topbar-left">
+        <p id="topFarmLink" class="topbar-farm-label">Soil Eco / Kanakpura</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel context-shell">
+      <div class="context-top">
+        <div>
+          <h2>Data Context</h2>
+          <small id="contextMeta">Loading live context</small>
+          <p id="contextSubline" class="context-subline">-</p>
+        </div>
+        <div class="context-status">
+          <span class="status-pill">Live Dashboard</span>
+          <strong>No login required</strong>
+          <small>Auto-synced production context</small>
+        </div>
+      </div>
+
+      <div class="context-main">
+        <div class="context-block">
+          <div class="context-block-head">
+            <h3>Geographic Point</h3>
+            <small id="parameterScope">Production Profile</small>
+          </div>
+          <label>
+            Site Selection
+            <select id="locationSelect"></select>
+          </label>
+          <div class="context-card">
+            <span>Selected Point</span>
+            <strong id="locationName">-</strong>
+            <small id="locationCoords">-</small>
+          </div>
+          <div class="context-card">
+            <span>Data Basis</span>
+            <small id="assumptionNote">-</small>
+          </div>
+          <div class="context-kpi-grid">
+            <article class="context-kpi-card">
+              <span>3-Phase Voltage</span>
+              <strong id="kpiVoltage">-</strong>
+              <small>R/Y/B line status</small>
+            </article>
+            <article class="context-kpi-card">
+              <span>Ground Water Level</span>
+              <strong id="kpiGroundWater">-</strong>
+              <small>Depth from ground</small>
+            </article>
+            <article class="context-kpi-card">
+              <span>Basic Soil Moisture</span>
+              <strong id="kpiSoilMoisture">-</strong>
+              <small>Root-zone basis</small>
+            </article>
+            <article class="context-kpi-card">
+              <span>Temperature</span>
+              <strong id="kpiTemperature">-</strong>
+              <small>Ambient</small>
+            </article>
+            <article class="context-kpi-card">
+              <span>Daily Water Consumption</span>
+              <strong id="kpiWaterUsage">-</strong>
+              <small>Total water usage / day</small>
+            </article>
+          </div>
+        </div>
+
+        <div class="context-block">
+          <div class="context-block-head">
+            <h3>Field Intelligence</h3>
+            <small>Latest layers and reports</small>
+          </div>
+          <div class="intel-grid">
+            <article class="intel-card">
+              <div class="intel-head">
+                <strong>NDVI / BVI Map</strong>
+                <button id="viLayerToggleBtn" type="button" class="mini-btn">Show BVI</button>
+              </div>
+              <div id="ndviMap" class="intel-map" role="img" aria-label="NDVI and BVI map"></div>
+              <div class="intel-meta">
+                <span>Layer: <b id="viLayerState">NDVI vegetation index</b></span>
+                <span>Map: <b>Satellite context + field mask</b></span>
+              </div>
+            </article>
+            <article class="intel-card">
+              <div class="intel-head">
+                <strong>LiDAR Terrain Map</strong>
+                <span class="intel-badge">Topography</span>
+              </div>
+              <div id="lidarMap" class="intel-map" role="img" aria-label="LiDAR terrain map"></div>
+              <div class="intel-meta">
+                <span>Source: <b>Terrain tiles + elevation contours</b></span>
+                <span>Focus: <b id="lidarFocus">Field micro-topography</b></span>
+              </div>
+            </article>
+            <article class="intel-card">
+              <div class="intel-head">
+                <strong>Soil Test Report</strong>
+                <span class="intel-badge">Lab</span>
+              </div>
+              <div class="intel-kpi"><span id="soilReportSummary">-</span></div>
+              <div class="intel-meta">
+                <span>Updated: <b id="soilReportDate">-</b></span>
+                <span>Lab: <b id="soilReportLab">-</b></span>
+              </div>
+              <button id="soilDownloadBtn" type="button">Download Report</button>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel summary" id="summaryPanel">
+      <h2>Farm Summary</h2>
+      <div class="summary-row">
+        <div><span>Farm</span><strong id="farmName">-</strong></div>
+        <div><span>Type</span><strong id="farmType">-</strong></div>
+        <div><span>Size</span><strong id="farmSize">-</strong></div>
+        <div><span>Sensors</span><strong id="sensorCount">0</strong></div>
+        <div><span>Relays</span><strong id="relayCount">0</strong></div>
+        <div><span>Source</span><strong id="sourceType">Snapshot</strong></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>Relay Control</h2>
+        <div class="section-head-actions">
+          <small id="relayMeta">0 relays</small>
+          <button id="relayExpandBtn" type="button">Show All</button>
+        </div>
+      </div>
+      <div id="relayGrid" class="relay-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>Zones</h2>
+        <div class="section-head-actions">
+          <small id="zoneMeta">0 zones</small>
+          <button id="newZoneBtn" type="button">Add Zone</button>
+        </div>
+      </div>
+      <div id="zoneGrid" class="zone-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>Schedules</h2>
+        <div class="section-head-actions">
+          <small id="scheduleMeta">0 schedules</small>
+          <button id="newScheduleBtn" type="button">Add Schedule</button>
+        </div>
+      </div>
+      <div id="scheduleGrid" class="schedule-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-head">
+        <h2>Parameters</h2>
+        <div class="section-head-actions">
+          <small id="sensorMeta">0 cards</small>
+          <button id="sensorExpandBtn" type="button">Show All</button>
+        </div>
+      </div>
+      <div id="sensorGrid" class="card-grid"></div>
+    </section>
+
+    <section class="panel logs">
+      <h2>Logs</h2>
+      <div id="statusLog" class="log-list" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <div id="zoneDrawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="zoneDrawer" class="zone-drawer" aria-hidden="true">
+    <div class="zone-drawer-head">
+      <h3 id="zoneFormTitle">Add Zone</h3>
+      <button id="zoneDrawerCloseBtn" type="button">Close</button>
+    </div>
+    <form id="zoneForm" class="zone-form">
+      <input id="zoneEditId" type="hidden" />
+      <div class="zone-form-grid">
+        <label>
+          Zone Name
+          <input id="zoneNameInput" type="text" placeholder="Zone A - Orchard" required />
+        </label>
+        <label>
+          Crop Type
+          <select id="zoneCropInput">
+            <option>Fruiting Trees</option>
+            <option>Spice Forest</option>
+            <option>Spice Garden</option>
+            <option>Vegetable Garden</option>
+            <option>Rice</option>
+            <option>Greens</option>
+          </select>
+        </label>
+        <label>
+          Sown Time
+          <input id="zoneSownInput" type="date" required />
+        </label>
+        <label>
+          Harvested Time
+          <input id="zoneHarvestInput" type="date" />
+        </label>
+        <label>
+          Predicted Germination
+          <input id="zoneGerminationInput" type="date" required />
+        </label>
+        <label>
+          Vegetative State
+          <input id="zoneVegetativeStateInput" type="text" placeholder="Early vegetative" required />
+        </label>
+        <label>
+          Nutrients Added
+          <input id="zoneNutrientsInput" type="text" placeholder="NPK 19:19:19 + compost tea" required />
+        </label>
+        <label>
+          Estimated Vegetative Date
+          <input id="zoneVegetativeDateInput" type="date" required />
+        </label>
+        <label>
+          Estimated Yield Date
+          <input id="zoneYieldDateInput" type="date" required />
+        </label>
+      </div>
+      <div class="zone-form-actions">
+        <button id="saveZoneBtn" type="submit" class="primary">Save Zone</button>
+        <button id="cancelZoneBtn" type="button">Cancel</button>
+      </div>
+    </form>
+  </aside>
+
+  <div id="scheduleDrawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="scheduleDrawer" class="zone-drawer" aria-hidden="true">
+    <div class="zone-drawer-head">
+      <h3 id="scheduleFormTitle">Add Schedule</h3>
+      <button id="scheduleDrawerCloseBtn" type="button">Close</button>
+    </div>
+    <form id="scheduleForm" class="schedule-form">
+      <input id="scheduleEditId" type="hidden" />
+      <div class="schedule-form-grid">
+        <label>
+          Schedule Name
+          <input id="scheduleNameInput" type="text" placeholder="Morning irrigation cycle" required />
+        </label>
+        <label>
+          Type
+          <select id="scheduleTypeInput">
+            <option>Irrigation</option>
+            <option>Fertigation</option>
+          </select>
+        </label>
+        <label>
+          Zone
+          <input id="scheduleZoneInput" type="text" placeholder="Zone A" required />
+        </label>
+        <label>
+          Start Time
+          <input id="scheduleStartInput" type="time" required />
+        </label>
+        <label>
+          Duration (min)
+          <input id="scheduleDurationInput" type="number" min="1" max="240" value="20" required />
+        </label>
+        <label>
+          Trigger Parameter
+          <select id="triggerParameterInput"></select>
+        </label>
+        <label>
+          Trigger Operator
+          <select id="triggerOperatorInput">
+            <option value="<">&lt;</option>
+            <option value=">">&gt;</option>
+            <option value="<=">&lt;=</option>
+            <option value=">=">&gt;=</option>
+          </select>
+        </label>
+        <label>
+          Trigger Value
+          <input id="triggerValueInput" type="number" step="0.01" value="30" required />
+        </label>
+      </div>
+      <div class="schedule-form-actions">
+        <button id="saveScheduleBtn" type="submit" class="primary">Save Schedule</button>
+        <button id="cancelScheduleBtn" type="button">Cancel</button>
+      </div>
+    </form>
+  </aside>
+
+  <div id="graphModal" class="graph-modal" aria-hidden="true">
+    <div class="graph-modal-card" role="dialog" aria-modal="true" aria-labelledby="graphTitle">
+      <div class="modal-head">
+        <h3 id="graphTitle">Trend</h3>
+        <button id="graphCloseBtn" type="button">Close</button>
+      </div>
+      <canvas id="graphCanvas" width="920" height="320"></canvas>
+      <div class="graph-detail">
+        <div class="graph-detail-row" id="graphMeta">-</div>
+        <div class="graph-stats" id="graphStats"></div>
+        <div class="graph-actions">
+          <button id="graphDownloadBtn" type="button">Download Data</button>
+          <button id="graphAnalysisBtn" type="button" class="primary">Run Analysis</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="./parameters.js?v=20260630i"></script>
+  <script src="./app.js?v=20260630i"></script>
+</body>
+</html>

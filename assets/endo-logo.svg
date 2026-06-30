@@ -1,0 +1,8 @@
+<svg width="196" height="56" viewBox="0 0 196 56" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Endo Automation logo">
+  <rect x="0.5" y="0.5" width="195" height="55" rx="13.5" fill="#FFFFFF" stroke="#D9E8FA"/>
+  <circle cx="30" cy="28" r="16" fill="#E8F8EE"/>
+  <path d="M23 34.5C31 34.5 37 28.7 37 20.6C29.6 20.6 23 26.6 23 34.5Z" fill="#22C55E"/>
+  <path d="M22.5 36C27.6 31.7 31.8 28.1 35.7 24" stroke="#15803D" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="52" y="25" fill="#0F172A" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700">ENDO AUTOMATION</text>
+  <text x="52" y="40" fill="#475569" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="600">Control Monitor</text>
+</svg>
