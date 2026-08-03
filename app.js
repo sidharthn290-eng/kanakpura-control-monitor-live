@@ -1082,12 +1082,12 @@ function downloadSoilReport() {
 function zoneInsightFor(zone) {
   const crop = normalizeKey(zone.cropType || zone.name);
   const name = normalizeKey(zone.name);
-  const orchard = crop.includes("fruiting") || name.includes("zonea") || name.includes("zoneb");
+  const orchard = name.includes("zonea") || name.includes("zoneb");
   const spice = crop.includes("spice");
   const vegetables = crop.includes("vegetable");
   const rice = crop.includes("rice");
   const greens = crop.includes("greens");
-  const organic = spice || vegetables || rice || greens;
+  const organic = !orchard;
   const management = orchard
     ? "Conventional orchard management"
     : spice
@@ -1117,14 +1117,15 @@ function zoneInsightFor(zone) {
     "Nutrient application notes captured",
     "Field review aligned with carbon offset targets",
   ];
+  const offsetProgress = orchard ? 5 : 50;
 
   return {
     management,
     pesticide,
     cropLabel: zone.cropType || "Zone",
     mode: organic ? "Organic" : "Non-organic",
-    offsetProgress: 50,
-    carbonStatus: "50% closer to carbon offset targets",
+    offsetProgress,
+    carbonStatus: `${offsetProgress}% closer to carbon offset targets`,
     auditDate: AUDIT_DATE_LABEL,
     reviewStatus: "1 review done · 5 more to go",
     practices,
