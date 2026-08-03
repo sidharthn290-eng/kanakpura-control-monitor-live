@@ -45,6 +45,7 @@ const els = {
   graphStats: document.getElementById("graphStats"),
   graphDownloadBtn: document.getElementById("graphDownloadBtn"),
   graphAnalysisBtn: document.getElementById("graphAnalysisBtn"),
+  graphCarbonAuditBtn: document.getElementById("graphCarbonAuditBtn"),
   scheduleForm: document.getElementById("scheduleForm"),
   scheduleDrawer: document.getElementById("scheduleDrawer"),
   scheduleDrawerBackdrop: document.getElementById("scheduleDrawerBackdrop"),
@@ -82,6 +83,18 @@ const els = {
   saveZoneBtn: document.getElementById("saveZoneBtn"),
   cancelZoneBtn: document.getElementById("cancelZoneBtn"),
   newZoneBtn: document.getElementById("newZoneBtn"),
+  zoneDetailModal: document.getElementById("zoneDetailModal"),
+  zoneDetailTitle: document.getElementById("zoneDetailTitle"),
+  zoneDetailCrop: document.getElementById("zoneDetailCrop"),
+  zoneDetailMode: document.getElementById("zoneDetailMode"),
+  zoneDetailPesticide: document.getElementById("zoneDetailPesticide"),
+  zoneDetailManagement: document.getElementById("zoneDetailManagement"),
+  zoneDetailOffset: document.getElementById("zoneDetailOffset"),
+  zoneDetailAuditDate: document.getElementById("zoneDetailAuditDate"),
+  zoneDetailReview: document.getElementById("zoneDetailReview"),
+  zoneDetailPractices: document.getElementById("zoneDetailPractices"),
+  zoneDetailActivities: document.getElementById("zoneDetailActivities"),
+  zoneDetailCloseBtn: document.getElementById("zoneDetailCloseBtn"),
 };
 
 const DEMO_FARM = {
@@ -495,6 +508,8 @@ const DEMO_SCHEDULES_TEMPLATE = [
   },
 ];
 
+const AUDIT_DATE_LABEL = "05 Jan 2027";
+
 const DEMO_ZONES_TEMPLATE = [
   {
     id: "zone-01",
@@ -628,6 +643,7 @@ const state = {
   parameterPlan: [],
   currentLocation: LOCATION_PRESETS[0],
   graphPayload: null,
+  zoneDetailPayload: null,
   showAllSensors: false,
   showAllRelays: false,
 };
@@ -1061,6 +1077,155 @@ function downloadSoilReport() {
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
   log("Soil report downloaded", { location: state.currentLocation.name, file: anchor.download });
+}
+
+function zoneInsightFor(zone) {
+  const crop = normalizeKey(zone.cropType || zone.name);
+  const name = normalizeKey(zone.name);
+  const orchard = crop.includes("fruiting") || name.includes("zonea") || name.includes("zoneb");
+  const spice = crop.includes("spice");
+  const vegetables = crop.includes("vegetable");
+  const rice = crop.includes("rice");
+  const greens = crop.includes("greens");
+  const organic = spice || vegetables || rice || greens;
+  const management = orchard
+    ? "Conventional orchard management"
+    : spice
+      ? "Organic agroforestry block"
+      : vegetables
+        ? "Organic vegetable block"
+        : rice
+          ? "Water-smart paddy block"
+          : greens
+            ? "Rapid-cycle greens block"
+            : "Mixed transition block";
+  const pesticide = orchard ? "Not pesticide-free" : "Pesticide-free";
+  const practices = orchard
+    ? ["Monoculture orchard", "Drip irrigation", "Selective pest control", "Scheduled nutrition"]
+    : spice
+      ? ["Agroforestry layering", "Mulching", "Compost tea", "Pest scouting"]
+      : vegetables
+        ? ["Bed rotation", "Compost inputs", "Low-spray management", "Frequent harvest"]
+        : rice
+          ? ["Alternate wetting and drying", "Split nutrient dosing", "Water depth tracking", "Residue retention"]
+          : greens
+            ? ["Quick-cycle sowing", "Leaf moisture checks", "Compost tea", "Harvest logging"]
+            : ["Mixed cropping", "Input tracking", "Manual scouting", "Water monitoring"];
+  const activities = [
+    "Sowing and crop establishment logged",
+    "Irrigation and moisture checks recorded",
+    "Nutrient application notes captured",
+    "Field review aligned with carbon offset targets",
+  ];
+
+  return {
+    management,
+    pesticide,
+    cropLabel: zone.cropType || "Zone",
+    mode: organic ? "Organic" : "Non-organic",
+    offsetProgress: 50,
+    carbonStatus: "50% closer to carbon offset targets",
+    auditDate: AUDIT_DATE_LABEL,
+    reviewStatus: "1 review done · 5 more to go",
+    practices,
+    activities,
+  };
+}
+
+function openZoneDetailModal() {
+  if (!els.zoneDetailModal) return;
+  els.zoneDetailModal.classList.add("open");
+  els.zoneDetailModal.setAttribute("aria-hidden", "false");
+}
+
+function closeZoneDetailModal() {
+  if (!els.zoneDetailModal) return;
+  els.zoneDetailModal.classList.remove("open");
+  els.zoneDetailModal.setAttribute("aria-hidden", "true");
+  state.zoneDetailPayload = null;
+}
+
+function renderZoneDetails(zone) {
+  if (!zone) return;
+  const insight = zoneInsightFor(zone);
+  state.zoneDetailPayload = { zone, insight };
+
+  if (els.zoneDetailTitle) els.zoneDetailTitle.textContent = zone.name;
+  if (els.zoneDetailCrop) els.zoneDetailCrop.textContent = insight.cropLabel;
+  if (els.zoneDetailMode) els.zoneDetailMode.textContent = insight.mode;
+  if (els.zoneDetailPesticide) els.zoneDetailPesticide.textContent = insight.pesticide;
+  if (els.zoneDetailManagement) els.zoneDetailManagement.textContent = insight.management;
+  if (els.zoneDetailOffset) els.zoneDetailOffset.textContent = insight.carbonStatus;
+  if (els.zoneDetailAuditDate) els.zoneDetailAuditDate.textContent = insight.auditDate;
+  if (els.zoneDetailReview) els.zoneDetailReview.textContent = insight.reviewStatus;
+
+  if (els.zoneDetailPractices) {
+    els.zoneDetailPractices.innerHTML = insight.practices.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+  }
+  if (els.zoneDetailActivities) {
+    els.zoneDetailActivities.innerHTML = insight.activities
+      .map((item) => `<span class="zone-detail-activity">${escapeHtml(item)}</span>`)
+      .join("");
+  }
+
+  openZoneDetailModal();
+  log("Zone details opened", { zone: zone.name, management: insight.mode, offset: insight.offsetProgress });
+}
+
+function prepareDataForCarbonAudit() {
+  const payload = state.graphPayload;
+  if (!payload || !payload.trendPoints?.length) return;
+  const stats = computeStats(payload.trendPoints);
+  const trustLevel = payload.source === "mongo" ? "L1" : "L3";
+  const trustScore = trustLevel === "L1" ? 100 : 80;
+  const exportPacket = {
+    farm: {
+      id: state.currentLocation.id,
+      name: state.currentLocation.name,
+    },
+    parameter: {
+      key: payload.canonicalKey,
+      label: payload.label,
+      unit: payload.unit,
+    },
+    trust: {
+      level: trustLevel,
+      score: trustScore,
+      source: payload.source,
+    },
+    generatedAt: new Date().toISOString(),
+    carbonAuditReview: "1 review done, 5 more to go",
+    reportingDate: AUDIT_DATE_LABEL,
+    summary: stats ? {
+      samples: stats.samples,
+      min: Number(stats.min.toFixed(decimalsForUnit(payload.unit))),
+      max: Number(stats.max.toFixed(decimalsForUnit(payload.unit))),
+      average: Number(stats.avg.toFixed(decimalsForUnit(payload.unit))),
+      stdDev: Number(stats.std.toFixed(decimalsForUnit(payload.unit))),
+    } : null,
+    trendPoints: payload.trendPoints.map((point) => ({
+      timestamp: point.timestamp,
+      value: Number(point.value),
+    })),
+  };
+
+  const blob = new Blob([JSON.stringify(exportPacket, null, 2)], { type: "application/json;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const safeName = payload.label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  a.href = url;
+  a.download = `${safeName}-carbon-audit.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  log("Carbon audit package prepared", {
+    parameter: payload.label,
+    trustLevel,
+    source: payload.source,
+    reportingDate: AUDIT_DATE_LABEL,
+  });
 }
 
 function findCard(canonicalKey) {
@@ -1611,12 +1776,21 @@ function renderZones(zones) {
   els.zoneGrid.innerHTML = "";
 
   zones.forEach((zone) => {
+    const insight = zoneInsightFor(zone);
     const node = document.createElement("article");
     node.className = "zone-card";
+    node.tabIndex = 0;
+    node.setAttribute("role", "button");
+    node.title = "Open zone details";
     node.innerHTML = `
       <div class="zone-head">
         <div class="zone-name">${escapeHtml(zone.name)}</div>
         <span class="zone-crop">${escapeHtml(zone.cropType)}</span>
+      </div>
+      <div class="zone-summary">
+        <span><b>Management:</b> ${escapeHtml(insight.mode)}</span>
+        <span><b>Pesticide:</b> ${escapeHtml(insight.pesticide)}</span>
+        <span><b>Offset:</b> ${escapeHtml(insight.carbonStatus)}</span>
       </div>
       <div class="zone-meta">
         <span><b>Sown:</b> ${escapeHtml(zoneDateLabel(zone.sownTime))}</span>
@@ -1628,9 +1802,21 @@ function renderZones(zones) {
         <span><b>Est. Yield:</b> ${escapeHtml(zoneDateLabel(zone.estimatedYieldDate))}</span>
       </div>
       <div class="zone-actions">
+        <button type="button" data-action="view">View</button>
         <button type="button" data-action="edit">Edit</button>
       </div>
     `;
+    node.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      renderZoneDetails(zone);
+    });
+    node.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        renderZoneDetails(zone);
+      }
+    });
+    node.querySelector('[data-action="view"]').addEventListener("click", () => renderZoneDetails(zone));
     node.querySelector('[data-action="edit"]').addEventListener("click", () => startEditZone(zone.id));
     els.zoneGrid.appendChild(node);
   });
@@ -1999,9 +2185,16 @@ function bindEvents() {
   if (els.graphCloseBtn) els.graphCloseBtn.addEventListener("click", closeGraphModal);
   if (els.graphDownloadBtn) els.graphDownloadBtn.addEventListener("click", downloadGraphData);
   if (els.graphAnalysisBtn) els.graphAnalysisBtn.addEventListener("click", runGraphAnalysis);
+  if (els.graphCarbonAuditBtn) els.graphCarbonAuditBtn.addEventListener("click", prepareDataForCarbonAudit);
   if (els.graphModal) {
     els.graphModal.addEventListener("click", (event) => {
       if (event.target === els.graphModal) closeGraphModal();
+    });
+  }
+  if (els.zoneDetailCloseBtn) els.zoneDetailCloseBtn.addEventListener("click", closeZoneDetailModal);
+  if (els.zoneDetailModal) {
+    els.zoneDetailModal.addEventListener("click", (event) => {
+      if (event.target === els.zoneDetailModal) closeZoneDetailModal();
     });
   }
   document.addEventListener("keydown", (event) => {
@@ -2009,6 +2202,7 @@ function bindEvents() {
       closeGraphModal();
       closeZoneDrawer();
       closeScheduleDrawer();
+      closeZoneDetailModal();
     }
   });
 

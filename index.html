@@ -122,10 +122,43 @@
               </div>
               <div class="intel-kpi"><span id="soilReportSummary">-</span></div>
               <div class="intel-meta">
-                <span>Updated: <b id="soilReportDate">-</b></span>
+                <span class="intel-updated-label">Updated</span>
+                <b id="soilReportDate" class="soil-report-date">-</b>
                 <span>Lab: <b id="soilReportLab">-</b></span>
               </div>
               <button id="soilDownloadBtn" type="button">Download Report</button>
+            </article>
+          </div>
+        </div>
+        <div class="context-block">
+          <div class="context-block-head">
+            <h3>Credit Readiness</h3>
+            <small>Audited practice snapshot</small>
+          </div>
+          <div class="credit-grid">
+            <article class="credit-card credit-air">
+              <div class="credit-head">
+                <strong>Air Carbon Credit Audit</strong>
+                <span class="credit-badge">Review 1 / 6</span>
+              </div>
+              <div class="credit-status">1 review done, 5 more to go</div>
+              <div class="credit-date">05 Jan 2027</div>
+            </article>
+            <article class="credit-card credit-soil">
+              <div class="credit-head">
+                <strong>Soil Carbon Credit Audit</strong>
+                <span class="credit-badge">Review 1 / 6</span>
+              </div>
+              <div class="credit-status">1 review done, 5 more to go</div>
+              <div class="credit-date">05 Jan 2027</div>
+            </article>
+            <article class="credit-card credit-water">
+              <div class="credit-head">
+                <strong>Water Carbon Credit Audit</strong>
+                <span class="credit-badge">Review 1 / 6</span>
+              </div>
+              <div class="credit-status">1 review done, 5 more to go</div>
+              <div class="credit-date">05 Jan 2027</div>
             </article>
           </div>
         </div>
@@ -324,7 +357,36 @@
         <div class="graph-actions">
           <button id="graphDownloadBtn" type="button">Download Data</button>
           <button id="graphAnalysisBtn" type="button" class="primary">Run Analysis</button>
+          <button id="graphCarbonAuditBtn" type="button">Prepare Data for Carbon Audit</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="zoneDetailModal" class="zone-detail-modal" aria-hidden="true">
+    <div class="zone-detail-card" role="dialog" aria-modal="true" aria-labelledby="zoneDetailTitle">
+      <div class="modal-head">
+        <h3 id="zoneDetailTitle">Zone Details</h3>
+        <button id="zoneDetailCloseBtn" type="button">Close</button>
+      </div>
+      <div class="zone-detail-top">
+        <span id="zoneDetailCrop" class="zone-detail-pill">-</span>
+        <span id="zoneDetailMode" class="zone-detail-pill">-</span>
+        <span id="zoneDetailPesticide" class="zone-detail-pill">-</span>
+      </div>
+      <div class="zone-detail-grid">
+        <div><span>Management</span><strong id="zoneDetailManagement">-</strong></div>
+        <div><span>Offset Progress</span><strong id="zoneDetailOffset">-</strong></div>
+        <div><span>Carbon Audit Date</span><strong id="zoneDetailAuditDate">-</strong></div>
+        <div><span>Review Status</span><strong id="zoneDetailReview">-</strong></div>
+      </div>
+      <div class="zone-detail-panel">
+        <h4>Practices Used</h4>
+        <ul id="zoneDetailPractices"></ul>
+      </div>
+      <div class="zone-detail-panel">
+        <h4>Recorded Activities</h4>
+        <div id="zoneDetailActivities" class="zone-detail-activities"></div>
       </div>
     </div>
   </div>
@@ -334,7 +396,7 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
   ></script>
-  <script src="./parameters.js?v=20260630i"></script>
-  <script src="./app.js?v=20260630i"></script>
+  <script src="./parameters.js?v=20260803a"></script>
+  <script src="./app.js?v=20260803a"></script>
 </body>
 </html>
