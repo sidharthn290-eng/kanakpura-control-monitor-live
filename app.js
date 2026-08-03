@@ -162,6 +162,9 @@ const CLIENT_PARAMETER_REQUESTED = [
   "Soil Phosphorus",
   "Soil Potassium",
   "Soil Moisture",
+  "Soil Moisture 1",
+  "Soil Moisture 2",
+  "Soil Moisture 3",
   "Leaf Wetness",
   "Water Temperature",
   "Soil Temperature",
@@ -169,6 +172,7 @@ const CLIENT_PARAMETER_REQUESTED = [
   "Rainfall",
   "3-Phase Voltage",
   "3-Phase Current",
+  "VPD",
   "Groundwater Depth",
   "Temperature",
   "Humidity",
@@ -197,6 +201,9 @@ const PHRASE_KEY_CHOICES = {
   ammonium: ["ammonium_n_soil", "water_ammonium"],
   penetrationresistance: ["penetration_resistance"],
   soilmoisture: ["volumetric_soil_moisture", "soil_moisture_irrigation_trigger_depth"],
+  soilmoisture1: ["soil_moisture_1"],
+  soilmoisture2: ["soil_moisture_2"],
+  soilmoisture3: ["soil_moisture_3"],
   leafwetness: ["leaf_wetness_duration"],
   temperature: [
     "air_temperature_hourly",
@@ -224,6 +231,7 @@ const PHRASE_KEY_CHOICES = {
   pressure: ["irrigation_pressure", "atmospheric_pressure"],
   watertabledepth: ["groundwater_depth"],
   humidity: ["relative_humidity"],
+  vpd: ["vapor_pressure_deficit"],
   wind: ["wind_speed", "wind_direction"],
   winddirection: ["wind_direction"],
   radiation: ["solar_radiation_global", "uv_radiation"],
@@ -756,7 +764,10 @@ function findDefinition(type, typeName) {
 function inferUnit(phraseNorm, def) {
   if (def?.unit) return def.unit;
   if (UNIT_HINTS[phraseNorm]) return UNIT_HINTS[phraseNorm];
+  if (phraseNorm.includes("phasevoltage") || phraseNorm.endsWith("voltage")) return "V";
+  if (phraseNorm.includes("phasecurrent") || phraseNorm.endsWith("current")) return "A";
   if (phraseNorm.includes("ph")) return "pH";
+  if (phraseNorm.includes("vpd")) return "kPa";
   if (phraseNorm.includes("temperature")) return "°C";
   if (phraseNorm.includes("humidity")) return "%";
   if (phraseNorm.includes("wind")) return "m/s";
@@ -769,6 +780,8 @@ function inferUnit(phraseNorm, def) {
 function inferCategory(phraseNorm, def) {
   if (def?.category) return def.category;
   if (CATEGORY_HINTS[phraseNorm]) return CATEGORY_HINTS[phraseNorm];
+  if (phraseNorm.includes("phasevoltage") || phraseNorm.endsWith("voltage")) return "other";
+  if (phraseNorm.includes("phasecurrent") || phraseNorm.endsWith("current")) return "other";
   if (/soil|penetration|moisture/.test(phraseNorm)) return "soil_physical";
   if (/chlorine|calcium|sodium|potassium|chloride|fluoride|orp|dissolvedoxygen|turbidity/.test(phraseNorm)) return "water_quality";
   if (/wind|humidity|radiation|par|temperature|pressure/.test(phraseNorm)) return "weather";
@@ -1326,19 +1339,47 @@ function assumedFromLocation(parameter, location, index) {
   const seed = ((hash(`${location.id}-${parameter.key}-${index}`) % 1000) / 1000) - 0.5;
   const phrase = parameter.phraseNorm;
 
+  if (phrase.includes("phasevoltage")) {
+    const base = (Number(profile.voltageR || 0) + Number(profile.voltageY || 0) + Number(profile.voltageB || 0)) / 3;
+    return deterministicBand(base + dayWave * 1.8, 4.5, seed, 200, 500);
+  }
+  if (phrase.includes("phasecurrent")) {
+    const base = (Number(profile.currentR || 0) + Number(profile.currentY || 0) + Number(profile.currentB || 0)) / 3;
+    return deterministicBand(base + dayWave * 0.8, 1.1, seed, 0, 60);
+  }
+  if (phrase.includes("waterec") || phrase.includes("electricalconductivity")) {
+    return deterministicBand(profile.ec + dayWave * 0.06, 0.28, seed, 0.2, 4.5);
+  }
+  if (phrase.includes("vpd")) {
+    const svp = 0.6108 * Math.exp((17.27 * profile.temp) / (profile.temp + 237.3));
+    const vpd = svp * (1 - (profile.humidity / 100));
+    return deterministicBand(vpd, 0.15, seed, 0.1, 6);
+  }
+  if (phrase.includes("rainfall")) {
+    return deterministicBand(Number(profile.rainfallActual ?? 0) + dayWave * 1.2, 2.4, seed, 0, 120);
+  }
+  if (phrase.includes("leafwetness")) {
+    return deterministicBand((profile.humidity * 0.32) + 4, 1.5, seed, 0, 24);
+  }
+  if (phrase.includes("watertemperature")) {
+    return deterministicBand(profile.temp - 1.4 + dayWave * 0.6, 0.6, seed, 10, 40);
+  }
+  if (phrase.includes("soiltemperature")) {
+    return deterministicBand(profile.temp - 2.2 + dayWave * 0.5, 0.8, seed, 8, 45);
+  }
   if (phrase.includes("ph")) {
     const base = /chlorine|turbidity|dissolvedoxygen|orp|calcium|sodium|chloride|fluoride/.test(phrase)
       ? profile.waterPh
       : profile.soilPh;
     return deterministicBand(base + dayWave * 0.04, 0.14, seed, 5.2, 8.6);
   }
-  if (phrase.includes("electricalconductivity")) {
-    return deterministicBand(profile.ec + dayWave * 0.06, 0.28, seed, 0.2, 4.5);
-  }
   if (phrase.includes("nitrate")) return deterministicBand(profile.nitrate, 4.5, seed, 0.2, 70);
   if (phrase.includes("ammonium")) return deterministicBand(profile.ammonium, 1.2, seed, 0, 20);
   if (phrase.includes("penetrationresistance")) return deterministicBand(profile.penetrationResistance, 0.35, seed, 0.2, 4);
-  if (phrase.includes("soilmoisture")) return deterministicBand(profile.soilMoisture - dayWave * 1.4, 3.6, seed, 5, 65);
+  if (phrase.includes("soilmoisture")) {
+    const moistureIndex = phrase.endsWith("1") ? -2.4 : phrase.endsWith("2") ? 0 : phrase.endsWith("3") ? 2.2 : 0.7;
+    return deterministicBand(profile.soilMoisture + moistureIndex - dayWave * 1.4, 2.1, seed, 5, 65);
+  }
   if (phrase === "temperature") return deterministicBand(profile.temp + dayWave * 2.2, 2.1, seed, 10, 48);
   if (phrase.includes("humidity")) return deterministicBand(profile.humidity - dayWave * 6.5, 5.2, seed, 20, 99);
   if (phrase.includes("wind")) return deterministicBand(profile.wind + Math.max(dayWave, -0.2) * 1.2, 1.6, seed, 0, 24);
