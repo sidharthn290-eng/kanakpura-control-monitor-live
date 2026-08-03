@@ -24,10 +24,13 @@ const els = {
   parameterScope: document.getElementById("parameterScope"),
   assumptionNote: document.getElementById("assumptionNote"),
   kpiVoltage: document.getElementById("kpiVoltage"),
+  kpiCurrent: document.getElementById("kpiCurrent"),
   kpiGroundWater: document.getElementById("kpiGroundWater"),
   kpiSoilMoisture: document.getElementById("kpiSoilMoisture"),
   kpiTemperature: document.getElementById("kpiTemperature"),
   kpiWaterUsage: document.getElementById("kpiWaterUsage"),
+  kpiRainfallActual: document.getElementById("kpiRainfallActual"),
+  kpiRainfallForecast: document.getElementById("kpiRainfallForecast"),
   ndviMap: document.getElementById("ndviMap"),
   lidarMap: document.getElementById("lidarMap"),
   viLayerToggleBtn: document.getElementById("viLayerToggleBtn"),
@@ -299,6 +302,9 @@ const LOCATION_PRESETS = [
       voltageR: 414,
       voltageY: 416,
       voltageB: 412,
+      currentR: 18.6,
+      currentY: 17.9,
+      currentB: 18.2,
       soilMoisture: 34.5,
       turbidity: 3.4,
       dissolvedOxygen: 6.4,
@@ -312,6 +318,8 @@ const LOCATION_PRESETS = [
       chlorineDioxide: 0.21,
       flow: 82,
       waterUsage: 8200,
+      rainfallActual: 14.2,
+      rainfallForecast: 6.8,
       irrigationPressure: 2.3,
       energy: 48,
       waterTable: 9.2,
@@ -353,6 +361,9 @@ const LOCATION_PRESETS = [
       voltageR: 409,
       voltageY: 411,
       voltageB: 408,
+      currentR: 21.4,
+      currentY: 20.8,
+      currentB: 21.1,
       soilMoisture: 27.8,
       turbidity: 4.7,
       dissolvedOxygen: 6.8,
@@ -366,6 +377,8 @@ const LOCATION_PRESETS = [
       chlorineDioxide: 0.24,
       flow: 76,
       waterUsage: 7600,
+      rainfallActual: 9.6,
+      rainfallForecast: 4.3,
       irrigationPressure: 2.6,
       energy: 54,
       waterTable: 13.4,
@@ -407,6 +420,9 @@ const LOCATION_PRESETS = [
       voltageR: 417,
       voltageY: 413,
       voltageB: 415,
+      currentR: 19.8,
+      currentY: 20.2,
+      currentB: 19.5,
       soilMoisture: 42.3,
       turbidity: 6.8,
       dissolvedOxygen: 5.9,
@@ -420,6 +436,8 @@ const LOCATION_PRESETS = [
       chlorineDioxide: 0.16,
       flow: 88,
       waterUsage: 9400,
+      rainfallActual: 22.4,
+      rainfallForecast: 9.1,
       irrigationPressure: 2.1,
       energy: 45,
       waterTable: 6.1,
@@ -1240,9 +1258,14 @@ function renderPriorityContextCards() {
   const soilCard = findCard("volumetric_soil_moisture");
   const groundwaterCard = findCard("groundwater_depth");
   const waterUsageCard = findCard("water_usage_per_day");
+  const rainfallActual = profile.rainfallActual ?? 0;
+  const rainfallForecast = profile.rainfallForecast ?? 0;
 
   const voltageText = `${profile.voltageR || 0}/${profile.voltageY || 0}/${profile.voltageB || 0} V`;
   if (els.kpiVoltage) els.kpiVoltage.textContent = voltageText;
+  if (els.kpiCurrent) {
+    els.kpiCurrent.textContent = `${(profile.currentR || 0).toFixed(1)}/${(profile.currentY || 0).toFixed(1)}/${(profile.currentB || 0).toFixed(1)} A`;
+  }
   if (els.kpiGroundWater) {
     const value = groundwaterCard ? Number(groundwaterCard.value).toFixed(1) : profile.waterTable.toFixed(1);
     els.kpiGroundWater.textContent = `${value} m`;
@@ -1258,6 +1281,12 @@ function renderPriorityContextCards() {
   if (els.kpiWaterUsage) {
     const value = waterUsageCard ? Number(waterUsageCard.value).toFixed(0) : Number(profile.waterUsage || 0).toFixed(0);
     els.kpiWaterUsage.textContent = `${value} L/day`;
+  }
+  if (els.kpiRainfallActual) {
+    els.kpiRainfallActual.textContent = `${Number(rainfallActual).toFixed(1)} mm`;
+  }
+  if (els.kpiRainfallForecast) {
+    els.kpiRainfallForecast.textContent = `${Number(rainfallForecast).toFixed(1)} mm`;
   }
 }
 
@@ -1563,46 +1592,141 @@ function drawGraph(card) {
 
   const canvas = els.graphCanvas;
   const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const cssWidth = canvas.clientWidth || 920;
+  const cssHeight = canvas.clientHeight || 320;
+  canvas.width = Math.round(cssWidth * dpr);
+  canvas.height = Math.round(cssHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = cssWidth;
+  const h = cssHeight;
+  const pad = { top: 28, right: 18, bottom: 42, left: 58 };
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
   const values = points.map((point) => Number(point.value));
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const rawSpan = Math.max(rawMax - rawMin, 0.0001);
+  const minPad = Math.max(rawSpan * 0.14, Math.abs(rawMax) * 0.015, 0.05);
+  const min = rawMin - minPad;
+  const max = rawMax + minPad;
   const span = Math.max(max - min, 0.0001);
+  const xStep = points.length > 1 ? plotW / (points.length - 1) : plotW;
+  const desiredTickCount = w < 520 ? 4 : 6;
+  const tickIndices = Array.from({ length: desiredTickCount + 1 }, (_, i) => Math.round((i * (points.length - 1)) / desiredTickCount))
+    .filter((idx, pos, arr) => idx >= 0 && idx < points.length && arr.indexOf(idx) === pos);
+  const gridTicks = 5;
+  const yValueFor = (y) => min + ((h - pad.bottom - y) / plotH) * span;
+  const pointFor = (point, index) => ({
+    x: pad.left + index * xStep,
+    y: pad.top + plotH - ((Number(point.value) - min) / span) * plotH,
+  });
 
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#ffffff";
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, "#ffffff");
+  bg.addColorStop(1, "#f7fbf4");
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = "#e2e8f0";
+  ctx.fillStyle = "rgba(79, 122, 63, 0.08)";
+  ctx.fillRect(pad.left, pad.top, plotW, plotH);
+
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
   ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i += 1) {
-    const y = 26 + (i / 4) * (h - 62);
+  ctx.setLineDash([]);
+  for (let i = 0; i <= gridTicks; i += 1) {
+    const y = pad.top + (i / gridTicks) * plotH;
     ctx.beginPath();
-    ctx.moveTo(40, y);
-    ctx.lineTo(w - 20, y);
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(w - pad.right, y);
+    ctx.stroke();
+  }
+  const xTickCount = Math.min(points.length - 1, 6);
+  for (let i = 0; i <= xTickCount; i += 1) {
+    const x = pad.left + (i / Math.max(xTickCount, 1)) * plotW;
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, h - pad.bottom);
     ctx.stroke();
   }
 
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(pad.left, pad.top);
+  ctx.lineTo(pad.left, h - pad.bottom);
+  ctx.lineTo(w - pad.right, h - pad.bottom);
+  ctx.stroke();
+
+  const pointsPx = points.map(pointFor);
+  const areaGradient = ctx.createLinearGradient(0, pad.top, 0, h - pad.bottom);
+  areaGradient.addColorStop(0, `${card.color}66`);
+  areaGradient.addColorStop(1, `${card.color}00`);
+  ctx.beginPath();
+  pointsPx.forEach((point, i) => {
+    if (i === 0) ctx.moveTo(point.x, point.y);
+    else ctx.lineTo(point.x, point.y);
+  });
+  ctx.lineTo(pointsPx[pointsPx.length - 1].x, h - pad.bottom);
+  ctx.lineTo(pointsPx[0].x, h - pad.bottom);
+  ctx.closePath();
+  ctx.fillStyle = areaGradient;
+  ctx.fill();
+
   ctx.strokeStyle = card.color;
   ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
   ctx.beginPath();
-  points.forEach((point, i) => {
-    const x = 40 + (i / (points.length - 1)) * (w - 60);
-    const y = h - 36 - ((point.value - min) / span) * (h - 62);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+  pointsPx.forEach((point, i) => {
+    if (i === 0) ctx.moveTo(point.x, point.y);
+    else ctx.lineTo(point.x, point.y);
   });
   ctx.stroke();
 
+  pointsPx.forEach((point) => {
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = card.color;
+    ctx.stroke();
+  });
+
   ctx.fillStyle = "#334155";
-  ctx.font = "13px Segoe UI";
-  ctx.fillText(`min: ${min.toFixed(decimalsForUnit(card.unit))}`, 44, 18);
-  ctx.fillText(`max: ${max.toFixed(decimalsForUnit(card.unit))}`, 172, 18);
-  ctx.fillText(formatAxisTime(points[0].timestamp), 40, h - 12);
-  const endText = formatAxisTime(points[points.length - 1].timestamp);
-  const endTextWidth = ctx.measureText(endText).width;
-  ctx.fillText(endText, w - 20 - endTextWidth, h - 12);
+  ctx.font = "12px Segoe UI";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i <= gridTicks; i += 1) {
+    const y = pad.top + (i / gridTicks) * plotH;
+    const value = yValueFor(y);
+    ctx.fillText(value.toFixed(decimalsForUnit(card.unit)), 8, y);
+  }
+
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#475569";
+  ctx.font = "12px Segoe UI";
+  ctx.fillText(`Latest · ${Number(points[points.length - 1].value).toFixed(decimalsForUnit(card.unit))} ${card.unit || ""}`.trim(), pad.left, 18);
+  ctx.fillText(`Range · ${min.toFixed(decimalsForUnit(card.unit))} to ${max.toFixed(decimalsForUnit(card.unit))} ${card.unit || ""}`.trim(), pad.left + 180, 18);
+
+  tickIndices.forEach((idx) => {
+    const tick = points[idx];
+    if (!tick) return;
+    const x = pointFor(tick, idx).x;
+    const label = formatAxisTime(tick.timestamp);
+    const width = ctx.measureText(label).width;
+    ctx.fillText(label, x - width / 2, h - 12);
+  });
+
+  ctx.save();
+  ctx.translate(16, pad.top + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = "#64748b";
+  ctx.fillText(card.unit ? `Value (${card.unit})` : "Value", 0, 0);
+  ctx.restore();
+  ctx.fillStyle = "#64748b";
+  ctx.fillText("Time", w - pad.right - 34, h - 14);
 
   if (els.graphTitle) els.graphTitle.textContent = card.label;
   state.graphPayload = card;
